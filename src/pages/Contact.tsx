@@ -43,6 +43,7 @@ const Contact = () => {
     phone: "",
     service: "",
     message: "",
+    botcheck: "", // Honeypot field for spam protection
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -54,16 +55,43 @@ const Contact = () => {
     e.preventDefault();
     setIsSubmitting(true);
     
-    // Simulate form submission
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    
-    toast({
-      title: "Message Sent!",
-      description: "Thank you for contacting us. We'll get back to you within 24 hours.",
-    });
-    
-    setFormData({ name: "", email: "", phone: "", service: "", message: "" });
-    setIsSubmitting(false);
+    try {
+      const formDataToSend = new FormData();
+      formDataToSend.append("access_key", "9174a541-881f-4a5d-b420-eb2d14d16d80");
+      formDataToSend.append("name", formData.name);
+      formDataToSend.append("email", formData.email);
+      formDataToSend.append("phone", formData.phone || "");
+      formDataToSend.append("service", formData.service || "");
+      formDataToSend.append("message", formData.message);
+      formDataToSend.append("subject", `New Contact Form Submission from ${formData.name}`);
+      formDataToSend.append("from_name", "Lunexweb Contact Form");
+      formDataToSend.append("botcheck", formData.botcheck); // Honeypot field
+
+      const response = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        body: formDataToSend,
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast({
+          title: "Message Sent Successfully!",
+          description: "Thank you for contacting us. We'll get back to you as soon as possible.",
+        });
+        setFormData({ name: "", email: "", phone: "", service: "", message: "", botcheck: "" });
+      } else {
+        throw new Error(data.message || "Failed to send message");
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to send message. Please try again or contact us directly.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const whatsappMessage = encodeURIComponent("Hi Lunexweb! I'm interested in your services and would like to discuss my project.");
@@ -184,6 +212,16 @@ const Contact = () => {
                     required
                   />
                 </div>
+                
+                {/* Honeypot field - hidden from users but visible to bots */}
+                <input
+                  type="hidden"
+                  name="botcheck"
+                  value={formData.botcheck}
+                  onChange={handleChange}
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
                 
                 <Button type="submit" variant="hero" size="lg" className="w-full touch-manipulation" disabled={isSubmitting}>
                   {isSubmitting ? "Sending..." : "Send Message"}
